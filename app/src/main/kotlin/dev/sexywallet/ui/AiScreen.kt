@@ -82,7 +82,7 @@ fun AiScreen(onBack: () -> Unit) {
 
     Page(
         "AI", onBack,
-        subtitle = "Reads UIDAI captchas and fills cards from a photo. On-device keeps everything on this phone. " +
+        subtitle = (if (dev.sexywallet.Extras.UIDAI) "Reads UIDAI captchas and fills cards from a photo. " else "Fills cards and IDs from a photo. ") + "On-device keeps everything on this phone. " +
             "Cloud sends the image to the provider you choose.",
     ) {
                 Segmented(

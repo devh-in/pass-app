@@ -270,8 +270,6 @@ private fun WalletApp(vm: WalletViewModel, onLock: () -> Unit) {
                     onCancel = { route = if (existing != null) "home" else if (r == "add:pan" || r.startsWith("add:doc:")) "add:id" else "new" },
                     onAddAadhaar = { route = if (Extras.UIDAI) "aadhaar" else "scanid" },
                     onScanIdQr = { route = "scanid" },
-                    onAddSbi = { route = "sbi" },
-                    onAddKotak = { route = "kotak" },
                     onSave = {
                         if (vm.needsEncryptionFor(it)) needsEncryption = it
                         else { vm.upsert(it); selected = it.id; route = "home" }

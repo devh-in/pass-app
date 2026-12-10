@@ -30,7 +30,7 @@ enum class AiMode { OFF, LOCAL, CLOUD }
 /** Vision-capable models that run fully on the phone through LiteRT-LM. */
 enum class LocalModel(val title: String, val note: String, val fileName: String, val sizeBytes: Long, val url: String) {
     GEMMA4_E2B(
-        "Gemma 4 E2B", "Faster, lighter. Good for captchas and clear photos",
+        "Gemma 4 E2B", "Faster, lighter. Good for clear photos",
         "gemma-4-E2B-it.litertlm", 2_588_147_712L,
         "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
     ),
@@ -236,15 +236,6 @@ object Ai {
             AiMode.CLOUD -> CloudAi.ask(s.cloud, prompt, image)
             AiMode.OFF -> error("AI is off")
         }
-    }
-
-    /** UIDAI captchas are 5 lowercase letters and digits. */
-    /** Reads a 5-character captcha. [upper]: the site uses capitals (SBI) rather than lowercase (UIDAI). */
-    suspend fun readCaptcha(ctx: Context, image: ByteArray, rules: CaptchaRules): String {
-        val reply = ask(ctx, rules.prompt(), image)
-        val code = reply.replace(Regex("[^A-Za-z0-9]"), "").let { rules.normalise(it) }
-        if (code.length < 4 || (rules.strict && code.length != rules.length)) error("Couldn't read the captcha")
-        return code
     }
 
     /** Pulls a JSON object out of a model reply that may wrap it in prose or code fences. */

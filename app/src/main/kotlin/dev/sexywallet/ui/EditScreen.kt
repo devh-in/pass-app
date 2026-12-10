@@ -87,8 +87,6 @@ fun EditScreen(
     onSave: (WalletItem) -> Unit,
     onAddAadhaar: () -> Unit = {},
     onScanIdQr: () -> Unit = {},
-    onAddSbi: () -> Unit = {},
-    onAddKotak: () -> Unit = {},
     lockType: Boolean = false,
     preset: Map<String, String> = emptyMap(),
 ) {
@@ -193,11 +191,6 @@ fun EditScreen(
                     }
                 }
 
-                if (dev.sexywallet.Extras.BANKS && type == ItemType.BANK && existing == null && !lockType) {
-                    ActionBanner("Connect SBI", "Balance, loans, payees and transactions, straight from YONO", "Connect", onAddSbi)
-                    Spacer(Modifier.height(10.dp))
-                    ActionBanner("Connect Kotak 811", "Balance, ActivMoney sweep, transactions and cashbacks", "Connect", onAddKotak)
-                }
 
                 if (type == ItemType.ID && existing == null && !lockType) {
                     ActionBanner("Scan the QR on your card", "Aadhaar or PAN. Fills name, date of birth and photo", "Scan", onScanIdQr)

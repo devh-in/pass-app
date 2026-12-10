@@ -97,7 +97,7 @@ fun SettingsSheet(
 
             HorizontalDivider(color = Stroke, modifier = Modifier.padding(top = 8.dp))
             Label("Services")
-            ActionRow(Icons.Outlined.AutoAwesome, "AI", "On-device or cloud, for captchas and photo scanning", onAi)
+            ActionRow(Icons.Outlined.AutoAwesome, "AI", "On-device or cloud, for photo scanning", onAi)
             ActionRow(Icons.Outlined.QrCodeScanner, "QR scanner", "ZXing-C++ or ML Kit, for Aadhaar and PAN QR codes", onQrScanner)
             ActionRow(Icons.Outlined.Email, "Mail", "Your IMAP mailboxes, for OTPs and statements", onMail)
 
