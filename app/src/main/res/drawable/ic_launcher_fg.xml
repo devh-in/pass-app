@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- a card sliding out of a wallet pocket -->
+    <path android:fillColor="#D4A55A" android:pathData="M38,32h32a5,5 0,0 1,5 5v14h-42v-14a5,5 0,0 1,5 -5z" />
+    <path android:fillColor="#EDEDED" android:pathData="M31,46h46a5,5 0,0 1,5 5v20a5,5 0,0 1,-5 5h-46a5,5 0,0 1,-5 -5v-20a5,5 0,0 1,5 -5z" />
+    <path android:fillColor="#19191B" android:pathData="M64,57h18v8h-18a4,4 0,0 1,0 -8z" />
+</vector>

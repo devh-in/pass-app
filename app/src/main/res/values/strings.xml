@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">DevH Password Manager</string>
+    <string name="pw_a11y_desc">Fills saved passwords in apps and browsers that don\'t support Android autofill. It only reads login screens to find the username and password fields.</string>
+</resources>
