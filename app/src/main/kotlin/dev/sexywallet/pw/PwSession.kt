@@ -337,7 +337,11 @@ object PwSession {
 
     suspend fun upsert(vararg items: PwItem) = upsertAll(items.toList())
 
-    suspend fun upsertAll(items: List<PwItem>) = withContext(Dispatchers.Default) {
+    suspend fun upsertAll(all: List<PwItem>) = withContext(Dispatchers.Default) {
+        // Items of shared collections go back to their collection, not to this vault.
+        val (shared, items) = all.partition { SharedPass.isShared(it.id) }
+        for (s in shared) SharedPass.save(s)
+        if (items.isEmpty()) return@withContext
         mutex.withLock {
             val f = file ?: error("Locked")
             val vk = vaultKey ?: error("Locked")
@@ -363,7 +367,7 @@ object PwSession {
     }
 
     /** Gone for good: the record becomes a tombstone. */
-    suspend fun delete(id: String) = purge(listOf(id))
+    suspend fun delete(id: String) = if (SharedPass.isShared(id)) SharedPass.delete(id) else purge(listOf(id))
 
     suspend fun purge(ids: Collection<String>) = withContext(Dispatchers.Default) {
         val set = ids.toSet()
@@ -380,6 +384,7 @@ object PwSession {
 
     /** To the trash: out of lists, autofill and passkeys, restorable for [TRASH_DAYS] days. */
     suspend fun moveToTrash(vararg ids: String) {
+        ids.filter { SharedPass.isShared(it) }.forEach { SharedPass.delete(it) }
         val now = System.currentTimeMillis()
         upsertAll(_items.value.filter { it.id in ids }.map { it.copy(deletedAt = now) })
     }

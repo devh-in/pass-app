@@ -228,6 +228,8 @@ fun kindIconFilled(k: PwKind): ImageVector = when (k) {
 private fun VaultHome(onBack: () -> Unit, nav: PwNav) {
     val items by PwSession.items.collectAsState()
     val trash by PwSession.trash.collectAsState()
+    val shared by dev.sexywallet.pw.SharedPass.items.collectAsState()
+    val sharedSorted = remember(shared) { shared.sortedWith(compareBy({ it.folder.lowercase() }, { it.title.lowercase() })) }
     val meta by PwSession.meta.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
@@ -316,6 +318,12 @@ private fun VaultHome(onBack: () -> Unit, nav: PwNav) {
                                 val pk = items.count { it.passkeys.isNotEmpty() }
                                 if (pk > 0) NavRow(Icons.Outlined.Fingerprint, "Passkeys", pk, Brass) { nav.go("group:passkeys") }
                             }
+                        }
+                    }
+                    if (shared.isNotEmpty()) {
+                        item(key = "sharedh") { Label("Shared with you", shared.size) }
+                        items(sharedSorted, key = { it.id }) { i ->
+                            PwRow(i, Modifier.animateItem().padding(horizontal = 12.dp)) { nav.go("item:${i.id}") }
                         }
                     }
                     item(key = "folders") {

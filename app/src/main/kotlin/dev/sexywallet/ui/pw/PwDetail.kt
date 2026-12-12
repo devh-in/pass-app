@@ -108,7 +108,10 @@ val LocalReveal = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)
 fun PwDetail(id: String, nav: PwNav) {
     val items by PwSession.items.collectAsState()
     val trash by PwSession.trash.collectAsState()
-    val item = items.firstOrNull { it.id == id } ?: trash.firstOrNull { it.id == id }
+    val sharedItems by dev.sexywallet.pw.SharedPass.items.collectAsState()
+    val item = items.firstOrNull { it.id == id } ?: trash.firstOrNull { it.id == id } ?: sharedItems.firstOrNull { it.id == id }
+    val shared = dev.sexywallet.pw.SharedPass.isShared(id)
+    val canEdit = !shared || dev.sexywallet.pw.SharedPass.canEdit(id)
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf<String?>(null) }
     var actions by remember { mutableStateOf(false) }
@@ -129,7 +132,7 @@ fun PwDetail(id: String, nav: PwNav) {
                 IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = nav.back)
                 Text(item.title, color = TextHi, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).graphicsLayer { val a = ((scroll.value - 140f) / 80f).coerceIn(0f, 1f); alpha = a; translationY = (1 - a) * 12f })
-                if (!inTrash) {
+                if (!inTrash && !shared) {
                     val star by animateFloatAsState(if (item.favorite) 1f else 0f, spring(.4f, Spring.StiffnessMedium), label = "star")
                     Box(Modifier.size(48.dp).clip(CircleShape).press { scope.launch { PwSession.upsert(item.copy(favorite = !item.favorite)) } }, contentAlignment = Alignment.Center) {
                         Icon(if (item.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favourite", tint = if (item.favorite) Brass else TextHi,
@@ -138,6 +141,8 @@ fun PwDetail(id: String, nav: PwNav) {
                     val walletNav = LocalWalletNav.current
                     IconBtn(Icons.Outlined.Edit, "Edit") { guard.run(item) { if (item.wallet != null) walletNav("edit:${item.id}") else nav.go("edit:${item.id}") } }
                     MoreBtn { actions = true }
+                } else if (shared && canEdit) {
+                    IconBtn(Icons.Outlined.Edit, "Edit") { guard.run(item) { nav.go("edit:${item.id}") } }
                 }
             }
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp)) {
@@ -174,13 +179,15 @@ fun PwDetail(id: String, nav: PwNav) {
                     BrassButton("Restore", icon = Icons.Outlined.Restore) { scope.launch { PwSession.restore(item.id) } }
                     Spacer(Modifier.height(8.dp))
                     GhostButton("Delete forever", Modifier.fillMaxWidth(), color = Negative, icon = Icons.Outlined.DeleteForever) { confirm = "purge" }
+                } else if (shared && !canEdit) {
+                    Text("Shared with you to view, in “${item.folder}”.", color = TextLo, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
                 } else Row(
-                    Modifier.clip(RoundedCornerShape(14.dp)).press { confirm = "trash" }.padding(horizontal = 12.dp, vertical = 10.dp),
+                    Modifier.clip(RoundedCornerShape(14.dp)).press { confirm = if (shared) "unshare" else "trash" }.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Outlined.Delete, null, tint = Negative, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Move to trash", color = Negative, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(if (shared) "Delete from “${item.folder}”" else "Move to trash", color = Negative, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.height(48.dp).navigationBarsPadding())
             }
@@ -192,6 +199,9 @@ fun PwDetail(id: String, nav: PwNav) {
         "trash" -> ConfirmSheet("Move “${item.title}” to the trash?",
             (if (item.passkeys.isNotEmpty()) "Its passkey stops working for ${item.passkeys.first().rpId} until you restore it. " else "") +
                 "You can restore it for ${PwSession.TRASH_DAYS} days.", "Move to trash", danger = true, onDismiss = { confirm = null }) { PwSession.moveToTrash(item.id); nav.back() }
+        "unshare" -> ConfirmSheet("Delete “${item.title}” for everyone?",
+            "It goes from the shared collection “${item.folder}” for every member. This can't be undone.", "Delete", danger = true,
+            onDismiss = { confirm = null }) { runCatching { PwSession.delete(item.id) }; nav.back() }
         "purge" -> ConfirmSheet("Delete “${item.title}” forever?",
             if (item.passkeys.isNotEmpty()) "Its passkey goes with it, and you won't be able to sign in to ${item.passkeys.first().rpId} with it again." else "This can't be undone.",
             "Delete forever", danger = true, onDismiss = { confirm = null }) { PwSession.delete(item.id) }

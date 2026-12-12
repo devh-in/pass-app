@@ -157,7 +157,12 @@ fun PwEditor(id: String?, onDone: (String?) -> Unit, startKind: PwKind? = null, 
                     Modifier.padding(end = 8.dp).clip(RoundedCornerShape(18.dp)).background(if (canSave) Brass else Surface2)
                         .press(enabled = canSave && !saving) {
                             saving = true
-                            scope.launch { val it = build(); PwSession.upsert(it); onDone(it.id) }
+                            scope.launch {
+                                val it = build()
+                                runCatching { PwSession.upsert(it) }
+                                    .onSuccess { _ -> onDone(it.id) }
+                                    .onFailure { e -> saving = false; android.widget.Toast.makeText(ctx, e.message ?: "Couldn't save", android.widget.Toast.LENGTH_LONG).show() }
+                            }
                         }.padding(horizontal = 18.dp, vertical = 9.dp),
                 ) { Text("Save", color = if (canSave) OnBrass else TextLo, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
             }

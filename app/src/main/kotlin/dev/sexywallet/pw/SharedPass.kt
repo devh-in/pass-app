@@ -16,6 +16,7 @@ import javax.crypto.KeyAgreement
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -39,7 +40,62 @@ object SharedPass {
     private val _items = MutableStateFlow<List<PwItem>>(emptyList())
     val items: StateFlow<List<PwItem>> = _items
 
-    fun clear() { _items.value = emptyList(); mine = null }
+    fun clear() { _items.value = emptyList(); mine = null; cols = emptyMap(); orig = emptyMap(); lastCall = null }
+
+    private class Col(val key: ByteArray, val gen: Long, val role: String, val name: String)
+    @Volatile private var cols: Map<String, Col> = emptyMap()
+    @Volatile private var orig: Map<String, PwItem> = emptyMap()
+    @Volatile private var lastCall: (suspend (String, String, ByteArray?) -> ByteArray?)? = null
+
+    fun isShared(id: String) = id.startsWith("s~")
+
+    /** The account's role in the collection of a shared item: owner, manager, editor or viewer. */
+    fun role(id: String): String? = cols[id.split("~").getOrNull(1)]?.role
+
+    fun canEdit(id: String) = role(id).let { it != null && it != "viewer" }
+
+    private fun target(id: String): Triple<String, String, Col> {
+        val parts = id.split("~")
+        val c = cols[parts.getOrNull(1)] ?: error("This shared collection is gone")
+        if (c.role == "viewer") error("You can only view this shared collection")
+        return Triple(parts[1], parts.getOrNull(2) ?: error("Bad id"), c)
+    }
+
+    private suspend fun post(cid: String, c: Col, entry: JsonObject) {
+        val call = lastCall ?: error("Not synced yet")
+        val body = buildJsonObject {
+            put("gen", c.gen)
+            put("items", kotlinx.serialization.json.JsonArray(listOf(entry)))
+        }
+        call("POST", "/api/collections/$cid/items", body.toString().toByteArray()) ?: error("The server refused the change")
+    }
+
+    /** Saves an edit of a shared item back to its collection (editors and up). */
+    suspend fun save(item: PwItem): PwItem {
+        val (cid, iid, c) = target(item.id)
+        val before = orig[item.id]
+        val now = System.currentTimeMillis()
+        val changed = before != null && before.password.isNotEmpty() && before.password != item.password
+        val next = item.copy(
+            id = iid, folder = before?.folder.orEmpty(), favorite = before?.favorite ?: false, updated = now,
+            history = if (changed) (listOf(PwHistory(before!!.password, now)) + item.history).distinctBy { it.password }.take(10) else item.history,
+            passwordChanged = if (changed) now else item.passwordChanged,
+        )
+        val blob = PwCrypto.b64(PwCrypto.sealJson(c.key, PwJson.encodeToString(PwItem.serializer(), next), itemAad(cid, iid)))
+        post(cid, c, buildJsonObject { put("id", iid); put("updated", now); put("deleted", false); put("blob", blob) })
+        orig = orig + (item.id to next)
+        val shown = next.copy(id = item.id, folder = c.name, favorite = false)
+        _items.value = _items.value.map { if (it.id == item.id) shown else it }
+        return shown
+    }
+
+    /** Deletes a shared item for everyone in the collection (editors and up). */
+    suspend fun delete(id: String) {
+        val (cid, iid, c) = target(id)
+        post(cid, c, buildJsonObject { put("id", iid); put("updated", System.currentTimeMillis()); put("deleted", true) })
+        orig = orig - id
+        _items.value = _items.value.filter { it.id != id }
+    }
 
     fun get(id: String): PwItem? = _items.value.firstOrNull { it.id == id }
 
@@ -109,8 +165,11 @@ object SharedPass {
     /** Fetch every shared collection's items. [call] is PassSync's authenticated request (null = signed out). */
     suspend fun refresh(account: String, vk: ByteArray, call: suspend (String, String, ByteArray?) -> ByteArray?) {
         val m = keys(account, vk, call) ?: return
+        lastCall = call
         val list = Json.parseToJsonElement(String(call("GET", "/api/collections", null) ?: return)).jsonObject["collections"]?.jsonArray ?: return
         val out = ArrayList<PwItem>()
+        val newCols = HashMap<String, Col>()
+        val newOrig = HashMap<String, PwItem>()
         for (c in list) {
             val co = c as JsonObject
             val id = co["id"]?.jsonPrimitive?.contentOrNull ?: continue
@@ -118,6 +177,7 @@ object SharedPass {
             val name = runCatching {
                 Json.parseToJsonElement(PwCrypto.openJson(ck, PwCrypto.b64d(co["meta"]!!.jsonPrimitive.content), metaAad(id))).jsonObject["name"]!!.jsonPrimitive.content
             }.getOrDefault("Shared")
+            newCols[id] = Col(ck, co["gen"]?.jsonPrimitive?.longOrNull ?: 1, co["role"]?.jsonPrimitive?.contentOrNull ?: "viewer", name)
             val its = Json.parseToJsonElement(String(call("GET", "/api/collections/$id/items?since=0", null) ?: continue)).jsonObject["items"]?.jsonArray ?: continue
             for (i in its) {
                 val io = i as JsonObject
@@ -125,9 +185,12 @@ object SharedPass {
                 val iid = io["id"]?.jsonPrimitive?.contentOrNull ?: continue
                 val blob = io["blob"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotEmpty() } ?: continue
                 val item = runCatching { PwJson.decodeFromString(PwItem.serializer(), PwCrypto.openJson(ck, PwCrypto.b64d(blob), itemAad(id, iid))) }.getOrNull() ?: continue
+                newOrig["s~$id~$iid"] = item
                 out += item.copy(id = "s~$id~$iid", folder = name, favorite = false)
             }
         }
+        cols = newCols
+        orig = newOrig
         _items.value = out
     }
 }
