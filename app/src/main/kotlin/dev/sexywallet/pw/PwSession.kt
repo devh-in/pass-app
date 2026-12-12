@@ -308,6 +308,7 @@ object PwSession {
         main.removeCallbacks(lockTask)
         vaultKey?.fill(0); vaultKey = null; file = null
         _items.value = emptyList(); _trash.value = emptyList(); _meta.value = VaultMeta()
+        SharedPass.clear()
         if (::app.isInitialized) _state.value = if (store.exists()) PwState.LOCKED else PwState.NONE
     }
 
@@ -457,7 +458,13 @@ object PwSession {
         }
     }
 
-    fun get(id: String) = _items.value.firstOrNull { it.id == id } ?: _trash.value.firstOrNull { it.id == id }
+    fun get(id: String) = _items.value.firstOrNull { it.id == id } ?: _trash.value.firstOrNull { it.id == id } ?: SharedPass.get(id)
+
+    /** What autofill offers: own items, then the shared collections' (read-only). */
+    fun fillable(): List<PwItem> = _items.value + SharedPass.items.value
+
+    /** A copy of the vault key while unlocked (for sealing the sharing key pair). */
+    internal fun keyCopy(): ByteArray? = vaultKey?.copyOf()
 
     /** The encrypted vault file as is, for an offline backup (only the master password opens it). */
     fun rawVault(): ByteArray = store.raw()

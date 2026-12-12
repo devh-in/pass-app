@@ -228,6 +228,12 @@ object PassSync {
             _ui.update { it.copy(busy = true) }
             try {
                 run()
+                runCatching {
+                    val vk = PwSession.keyCopy()
+                    if (vk != null) try {
+                        SharedPass.refresh(account, vk) { m, p, b -> call(m, p, b, allowErrors = true)?.takeIf { it.first in 200..299 }?.second }
+                    } finally { vk.fill(0) }
+                }.onFailure { DebugLog.line("shared collections: ${it.javaClass.simpleName}: ${it.message}") }
                 val now = System.currentTimeMillis()
                 sp.edit().putLong("lastSync", now).apply()
                 _ui.update { it.copy(lastSync = now, error = if (it.error?.startsWith("No connection") == true) null else it.error) }
@@ -555,6 +561,7 @@ object PassSync {
     private suspend fun call(method: String, path: String, body: ByteArray?, allowErrors: Boolean = false): Pair<Int, ByteArray>? = withContext(Dispatchers.IO) {
         val t = token ?: return@withContext null
         val rb = body?.toRequestBody(if (path == "/api/vault") OCTETS else JSON)
+        // PUT with no body isn't allowed by OkHttp; nothing sends one.
         val req = Request.Builder().url(BASE + path).header("Authorization", "Bearer $t").method(method, rb ?: if (method == "POST") ByteArray(0).toRequestBody(JSON) else null).build()
         http.newCall(req).execute().use { r ->
             if (r.code == 401) {

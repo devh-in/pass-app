@@ -118,7 +118,7 @@ class PwCredentialService : CredentialProviderService() {
 
         /** Entries for an unlocked vault: matching passkeys and, for apps, matching passwords. */
         fun entries(ctx: Context, request: BeginGetCredentialRequest): BeginGetCredentialResponse {
-            val items = PwSession.items.value
+            val items = PwSession.fillable()
             val out = ArrayList<CredentialEntry>()
             val app = request.callingAppInfo
             for (opt in request.beginGetCredentialOptions) when (opt) {

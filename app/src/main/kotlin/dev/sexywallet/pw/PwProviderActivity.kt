@@ -195,7 +195,7 @@ class PwProviderActivity : FragmentActivity() {
                     CREATE_PASSWORD -> CreatePassword()
                     AUTOFILL_UNLOCK -> {
                         // one obvious login fills straight away; otherwise pick from the vault, this site's first
-                        val matches = remember { PwSearch.forTarget(PwSession.items.value, intent.getStringExtra("domain"), intent.getStringExtra("pkg")) }
+                        val matches = remember { PwSearch.forTarget(PwSession.fillable(), intent.getStringExtra("domain"), intent.getStringExtra("pkg")) }
                         // the master password was just typed (or a fingerprint given) to get here, so no second ask
                         if (matches.size == 1) Busy { autofillPick(matches[0]) }
                         else Picker(intent.getStringExtra("domain"), intent.getStringExtra("pkg")) { checked(it) { autofillPick(it) } }
@@ -472,7 +472,9 @@ class PwProviderActivity : FragmentActivity() {
     /** The whole vault, searchable, with this site's or app's logins on top. */
     @Composable
     private fun Picker(domain: String?, pkg: String?, onPick: (PwItem) -> Unit) {
-        val items by PwSession.items.collectAsState()
+        val own by PwSession.items.collectAsState()
+        val shared by SharedPass.items.collectAsState()
+        val items = remember(own, shared) { own + shared }
         var q by remember { mutableStateOf("") }
         val ownPkg = pkg?.takeIf { domain == null }
         val top = remember(items) { PwSearch.forTarget(items, domain, ownPkg) }

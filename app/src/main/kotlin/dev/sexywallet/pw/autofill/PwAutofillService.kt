@@ -87,7 +87,7 @@ class PwAutofillService : AutofillService() {
                 }
                 b.addDataset(ds.build())
             } else {
-                val matches = PwSearch.forTarget(PwSession.items.value, screen.webDomain, screen.pkg).take(6)
+                val matches = PwSearch.forTarget(PwSession.fillable(), screen.webDomain, screen.pkg).take(6)
                 val max = (inline.size - 1).coerceAtLeast(0)
                 matches.forEachIndexed { n, item ->
                     b.addDataset(dataset(ctx, screen, item, if (n < max) inline.getOrNull(n) else null))
